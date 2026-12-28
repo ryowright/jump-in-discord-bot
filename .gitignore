@@ -1,0 +1,54 @@
+# Internal specs and planning docs (kept out of the public repo)
+/docs/
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# TypeScript build output
+dist/
+build/
+*.tsbuildinfo
+
+# Prisma generated client (commit prisma/migrations, not this)
+/generated/prisma/
+/src/generated/prisma/
+
+# Tests (Vitest)
+coverage/
+.vitest/
+*.timestamp-*.mjs
+
+# Logs
+logs/
+*.log
+
+# Caches and temporary files
+.eslintcache
+.cache/
+.npm/
+tmp/
+*.tmp
+
+# Local database dumps
+*.dump
+
+# Railway CLI
+.railway/
+
+# Claude Code personal settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editors and operating systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
