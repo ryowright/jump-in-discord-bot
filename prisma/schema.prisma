@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Discord IDs are stored as text. Never store message text, usernames or server names.
+// Every table must link back to Server with `onDelete: Cascade`, directly or through
+// another table, so removing the bot from a server deletes all of its data.
+
+enum ServerStatus {
+  setting_up
+  live
+  paused
+}
+
+enum ConversationStatus {
+  candidate
+  live
+  held_back
+  removed
+}
+
+enum OpeningType {
+  question
+  opinion
+  shared_experience
+  showcase
+  invite
+  none
+}
+
+enum TestGroup {
+  shown
+  held_back
+}
+
+enum ClickSource {
+  preview
+  trending
+}
+
+model Server {
+  /// Discord server ID
+  id                String       @id
+  status            ServerStatus @default(setting_up)
+  trendingChannelId String?
+  teamChannelId     String?
+  /// Empty means everyone in the server
+  audienceRoleId    String?
+  alertsOn          Boolean      @default(true)
+  /// One count per hour of the day, in UTC
+  hourlyActivity    Int[]        @default([])
+  /// Hour of the day in UTC, 0 to 23
+  dailyPostHour     Int?
+  installedAt       DateTime     @default(now()) @db.Timestamptz(3)
+
+  channels       Channel[]
+  conversations  Conversation[]
+  trendingPosts  TrendingPost[]
+  newcomerAlerts NewcomerAlert[]
+  optOuts        OptOut[]
+  aiCalls        AiCall[]
+  weeklyTotals   WeeklyTotal[]
+  testResults    TestResult[]
+}
+
+model Channel {
+  /// Discord channel ID
+  id              String    @id
+  serverId        String
+  watched         Boolean
+  /// Oldest first
+  halfHourCounts  Int[]     @default([])
+  countsUpdatedAt DateTime? @db.Timestamptz(3)
+  busyBar         Float     @default(5)
+
+  server        Server         @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@index([serverId])
+}
+
+model Conversation {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  serverId         String
+  channelId        String
+  /// Written by AI. Must stay free of names and quotes.
+  summary          String
+  messageIds       String[]
+  openingMessageId String?
+  openingType      OpeningType        @default(none)
+  status           ConversationStatus @default(candidate)
+  /// Set once and never changed
+  testGroup        TestGroup?
+  firstActivityAt  DateTime           @db.Timestamptz(3)
+  lastActivityAt   DateTime           @db.Timestamptz(3)
+  qualifiedAt      DateTime?          @db.Timestamptz(3)
+  shownAt          DateTime?          @db.Timestamptz(3)
+  removedAt        DateTime?          @db.Timestamptz(3)
+
+  server       Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  channel      Channel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  participants Participant[]
+  clicks       Click[]
+
+  @@index([serverId, lastActivityAt])
+  @@index([channelId, lastActivityAt])
+}
+
+model Participant {
+  conversationId String   @db.Uuid
+  userId         String
+  firstMessageAt DateTime @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+}
+
+model TrendingPost {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  serverId        String
+  messageId       String   @unique
+  postedAt        DateTime @default(now()) @db.Timestamptz(3)
+  /// Conversations shown now. Some may have been deleted since.
+  conversationIds String[] @db.Uuid
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, postedAt])
+}
+
+model Click {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  conversationId String      @db.Uuid
+  userId         String
+  source         ClickSource
+  clickedAt      DateTime    @default(now()) @db.Timestamptz(3)
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  replies      AttributedReply[]
+
+  @@index([conversationId])
+}
+
+model AttributedReply {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  clickId   String   @db.Uuid
+  messageId String
+  repliedAt DateTime @db.Timestamptz(3)
+
+  click Click @relation(fields: [clickId], references: [id], onDelete: Cascade)
+
+  @@index([clickId])
+}
+
+model NewcomerAlert {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  serverId  String
+  userId    String
+  messageId String
+  sentAt    DateTime  @default(now()) @db.Timestamptz(3)
+  repliedAt DateTime? @db.Timestamptz(3)
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, userId])
+}
+
+model OptOut {
+  serverId String
+  userId   String
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, userId])
+}
+
+model AiCall {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  serverId  String
+  purpose   String
+  tokensIn  Int
+  tokensOut Int
+  costUsd   Decimal  @db.Decimal(12, 6)
+  calledAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, calledAt])
+}
+
+/// Kept long term, so it must never hold user or message IDs
+model WeeklyTotal {
+  serverId          String
+  /// First day of the week
+  week              DateTime @db.Date
+  itemsShown        Int      @default(0)
+  clicks            Int      @default(0)
+  replies           Int      @default(0)
+  newcomersAnswered Int      @default(0)
+  questionsAnswered Int      @default(0)
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, week])
+}
+
+/// One row per conversation. Kept long term, so it must never hold user, message
+/// or conversation IDs.
+model TestResult {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  serverId     String
+  /// First day of the week
+  week         DateTime  @db.Date
+  testGroup    TestGroup
+  newPeople2h  Int
+  newPeople24h Int
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, week])
+}

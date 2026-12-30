@@ -4,7 +4,7 @@ A Discord bot.
 
 ## Run it locally
 
-You need Node 24 and a Discord app for development.
+You need Node 24, Docker and a Discord app for development. On Windows, turn on your WSL distro in Docker Desktop under **Settings > Resources > WSL Integration**.
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an app and copy its bot token.
 2. Under **Installation > Default Install Settings > Guild Install**, add the `bot` scope next to `applications.commands` and save. Without `bot`, the install link works but the bot never joins the server.
@@ -15,13 +15,21 @@ You need Node 24 and a Discord app for development.
    nvm install
    npm install
    cp .env.example .env   # then paste in the token
+   npm run db:up          # starts Postgres
+   npm run db:migrate     # creates the tables
    npm run register
    npm run dev
    ```
 
 5. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R.
 
-Run `npm run check` before committing.
+Run `npm run check` before committing. The tests need Postgres running, and use their own `jumpin_test` database.
+
+## Change the database
+
+1. Edit `prisma/schema.prisma`. Every table must link back to `Server` with `onDelete: Cascade`, so removing the bot deletes all of a server's data.
+2. Run `npm run db:migrate -- --name what_changed` and commit the new folder in `prisma/migrations`.
+3. Add new tables to `fillEveryTable` in `tests/servers.test.ts`. The tests fail until you do.
 
 ## Deploy to Railway
 
@@ -30,6 +38,10 @@ Use a second Discord app for production, so the development bot never shares its
 1. Create the production app and add it to a server, with the same `bot` scope as above.
 2. Install [Railway's GitHub App](https://github.com/apps/railway-app) and give it access to this repo. Without it, pushes don't deploy.
 3. In Railway, create a project from **GitHub Repo** and pick this repo from the list. Don't paste its URL, or Railway may treat it as a public template and hide **Wait for CI**.
-4. Under **Variables**, add `DISCORD_TOKEN` with the production app's token. The bot has no web server, so it needs no domain or health check.
-5. Under **Settings > Source**, check that the branch is `main` and auto deploy is on, then turn on **Wait for CI**.
-6. Put the production token in `.env.production` on your computer and run `npm run register:prod`. Run it again whenever commands change.
+4. Add a PostgreSQL database to the project. Leave public access off.
+5. In the bot service, under **Variables**, add `DISCORD_TOKEN` with the production app's token, and `DATABASE_URL` set to `${{Postgres.DATABASE_URL}}`. Use your database service's name if it isn't `Postgres`. The bot has no web server, so it needs no domain or health check.
+6. Set the bot service's pre-deploy command to `npm run db:deploy --if-present`. It updates the tables before each deploy, and a failure stops the deploy.
+7. Under **Settings > Source**, check that the branch is `main` and auto deploy is on, then turn on **Wait for CI**.
+8. Put the production token in `.env.production` on your computer and run `npm run register:prod`. Run it again whenever commands change.
+
+Never connect a bot to another Discord app's database. When it starts, it deletes the data of every server its own app isn't in.

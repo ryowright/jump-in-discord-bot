@@ -10,6 +10,7 @@ A Discord bot in TypeScript, running as one Node process on Railway.
 - Build only the chunk being worked on, on its own branch.
 - When a decision changes, update `docs/tech-spec.md` too.
 - Never commit or print tokens. They live in `.env` files and in Railway.
+- Never connect a bot to another Discord app's database. At startup it deletes data for servers its own app isn't in.
 
 ## Commands
 
@@ -17,8 +18,11 @@ Use Node 24 (`nvm use`).
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run check` | Type check, lint and test. Run it before every commit |
+| `npm run check` | Type check, lint and test. Run it before every commit. Needs Postgres running |
 | `npm run dev` | Run the development bot and restart on changes |
+| `npm run db:up` / `npm run db:down` | Start or stop local Postgres (Docker) |
+| `npm run db:migrate -- --name <name>` | After a schema change: create a migration, apply it and update the client |
+| `npm run db:deploy` | Apply migrations. Railway runs it before each deploy |
 | `npm run register` | Register slash commands for the app in `.env` |
 | `npm run register:prod` | Same, for the app in `.env.production` |
 | `npm run build`, then `npm start` | Build and run the way Railway does |
@@ -32,9 +36,14 @@ Run one test file with `npx vitest run tests/env.test.ts`.
 | `src/index.ts` | Startup and shutdown |
 | `src/config/` | Environment variables, checked with Zod |
 | `src/logger.ts` | Pino logger. Log errors as `{ err: error }` so unsafe fields are dropped |
+| `prisma/` | Database schema and migrations. Every table must cascade from `Server` |
+| `src/db/` | All database queries |
+| `src/generated/` | Prisma client. Generated, so don't edit or commit it |
 | `src/discord/` | Discord events and messages. No ranking logic |
 | `src/discord/commands/` | One file per slash command, listed in `index.ts` |
 | `src/scripts/` | Scripts run by hand |
 | `tests/` | Vitest tests |
+
+Prisma is pinned to version 7. Version 8 has a different schema format, commands and queries, so use the [version 7 docs](https://www.prisma.io/docs/orm/v7).
 
 Imports need the `.js` ending, even for `.ts` files.

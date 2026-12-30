@@ -28,4 +28,17 @@ describe('createLogger', () => {
     expect(output()).toContain('50013');
     expect(output()).not.toContain('secret');
   });
+
+  it('hides the saved data that Prisma puts in its messages', () => {
+    const { logger, output } = capture();
+    const error = Object.assign(new Error('Invalid value\n  summary: "secret"'), {
+      name: 'PrismaClientValidationError',
+      code: 'P2000',
+    });
+    logger.error({ err: error }, 'Could not save');
+    expect(output()).toContain('PrismaClientValidationError');
+    expect(output()).toContain('P2000');
+    expect(output()).toContain('logger.test.ts');
+    expect(output()).not.toContain('secret');
+  });
 });
