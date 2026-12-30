@@ -36,6 +36,21 @@ Run `npm run candidates` to print the top 10 conversations of the last 7 days, t
 
 If your test server is quiet, run `npm run candidates -- --sample`. It ranks the made-up chats in `src/scripts/sample-chats.ts` the same way, without Discord or the database. The numbers to tune are in `src/config/settings.ts`.
 
+## Check what the AI says
+
+`npm run samples` sends 20 made-up chats to Claude and prints its summary, the message it would link to, and whether it matches the expected result. The chats are in `src/scripts/ai-samples.ts` and the AI's instructions are in `src/ai/prompt.ts`. It needs no Discord connection or database.
+
+This costs money, a few cents at most: the script stops before it spends more than $0.10. You need an API key:
+
+1. Sign in to the [Claude Console](https://platform.claude.com/) and buy credits under **Billing**, or claim the ones that some Claude plans include.
+2. Create a workspace for development and give it a low monthly spend limit.
+3. On the [API keys](https://platform.claude.com/keys/api-keys) page, create a key for that workspace and copy it. It is shown only once.
+4. Add it to `.env` as `ANTHROPIC_API_KEY=`.
+
+Replies vary a little, so run `npm run samples -- --repeat 3` after changing the instructions. To run some of them, add words from a title: `npm run samples -- --only newcomer`.
+
+Nothing else needs the key yet: not the bot, not the tests.
+
 ## Change the bot's permissions
 
 Changing the install settings doesn't change servers the bot is already in. Open the install link again and approve it for the same server, or give the bot a role with the new permissions. Don't kick the bot first, because that deletes the server's data.

@@ -1,3 +1,4 @@
+import { APIError } from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../src/logger.js';
 
@@ -51,6 +52,18 @@ describe('createLogger', () => {
       logger.error({ err: error }, 'Could not read');
     }
     expect(output()).toContain('SyntaxError');
+    expect(output()).toContain('logger.test.ts');
+    expect(output()).not.toContain('secret');
+  });
+
+  it("hides the AI service's messages, which can repeat what was sent", () => {
+    const { logger, output } = capture();
+    const body = { type: 'error', error: { type: 'invalid_request_error', message: 'secret message text' } };
+    const error = APIError.generate(400, body, undefined, new Headers());
+    expect(String(error)).toContain('secret');
+    logger.error({ err: error, env: { ANTHROPIC_API_KEY: 'secret' } }, 'AI call failed');
+    expect(output()).toContain('AI service error');
+    expect(output()).toContain('400');
     expect(output()).toContain('logger.test.ts');
     expect(output()).not.toContain('secret');
   });

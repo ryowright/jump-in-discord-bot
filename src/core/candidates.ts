@@ -72,7 +72,10 @@ export function findCandidates(
 }
 
 /** Leaves out bursts of memes and one-word reactions, and people talking to themselves. */
-function hasSubstance(messages: ChatMessage[], options: { substanceWords: number; peopleWithSubstance: number }) {
+export function hasSubstance(
+  messages: readonly ChatMessage[],
+  options: { substanceWords: number; peopleWithSubstance: number },
+): boolean {
   const substantial = messages.filter(({ text }) => countWords(text) >= options.substanceWords);
   return new Set(substantial.map(({ authorId }) => authorId)).size >= options.peopleWithSubstance;
 }
