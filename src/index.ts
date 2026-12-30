@@ -7,7 +7,7 @@ import { createLogger } from './logger.js';
 const env = loadEnvOrExit(botEnvSchema);
 const logger = createLogger(env.LOG_LEVEL);
 const db = createDb(env.DATABASE_URL, logger);
-const client = createClient(logger);
+const client = createClient(db, logger);
 registerServerEvents(client, db, logger);
 
 // Railway sends SIGTERM when it replaces a deployment. Ctrl+C sends SIGINT.

@@ -92,7 +92,7 @@ describe('server events', () => {
 
   /** Changes the cache before each event, the way discord.js does. */
   function startClient(...serverIds: string[]) {
-    const client = createClient(logger);
+    const client = createClient(db, logger);
     registerServerEvents(client, db, logger, 50);
     for (const id of serverIds) client.guilds.cache.set(id, guild(id));
     return {

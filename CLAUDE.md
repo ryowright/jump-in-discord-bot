@@ -34,15 +34,16 @@ Run one test file with `npx vitest run tests/env.test.ts`.
 | Path | What goes there |
 | :--- | :--- |
 | `src/index.ts` | Startup and shutdown |
-| `src/config/` | Environment variables, checked with Zod |
+| `src/config/` | Environment variables, checked with Zod, and `settings.ts` for numbers to tune |
+| `src/core/` | Ranking and other logic as plain functions, with no Discord or database calls |
 | `src/logger.ts` | Pino logger. Log errors as `{ err: error }` so unsafe fields are dropped |
 | `prisma/` | Database schema and migrations. Every table must cascade from `Server` |
 | `src/db/` | All database queries |
 | `src/generated/` | Prisma client. Generated, so don't edit or commit it |
 | `src/discord/` | Discord events and messages. No ranking logic |
-| `src/discord/commands/` | One file per slash command, listed in `index.ts` |
+| `src/discord/commands/` | One file per slash command, listed in `index.ts`. Button and menu IDs start with the command's name and a colon, such as `setup:pick-role` |
 | `src/scripts/` | Scripts run by hand |
-| `tests/` | Vitest tests |
+| `tests/` | Vitest tests. `fake-discord.ts` builds servers and clicks with a fake network |
 
 Prisma is pinned to version 7. Version 8 has a different schema format, commands and queries, so use the [version 7 docs](https://www.prisma.io/docs/orm/v7).
 
