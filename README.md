@@ -7,7 +7,7 @@ A Discord bot.
 You need Node 24, Docker and a Discord app for development. On Windows, turn on your WSL distro in Docker Desktop under **Settings > Resources > WSL Integration**.
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an app and copy its bot token.
-2. Under **Installation > Default Install Settings > Guild Install**, add the `bot` scope next to `applications.commands` and save. Without `bot`, the install link works but the bot never joins the server.
+2. Under **Installation > Default Install Settings > Guild Install**, add the `bot` scope next to `applications.commands`. Under **Permissions**, add **View Channels** and **Read Message History**, then save. Without `bot`, the install link works but the bot never joins the server.
 3. Open the install link and add the bot to a test server.
 4. Set up and start the bot:
 
@@ -21,9 +21,13 @@ You need Node 24, Docker and a Discord app for development. On Windows, turn on 
    npm run dev
    ```
 
-5. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R.
+5. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R. Then run `/setup` to pick the channels to watch.
 
 Run `npm run check` before committing. The tests need Postgres running, and use their own `jumpin_test` database.
+
+## Change the bot's permissions
+
+Changing the install settings doesn't change servers the bot is already in. Open the install link again and approve it for the same server, or give the bot a role with the new permissions. Don't kick the bot first, because that deletes the server's data.
 
 ## Change the database
 
@@ -35,7 +39,7 @@ Run `npm run check` before committing. The tests need Postgres running, and use 
 
 Use a second Discord app for production, so the development bot never shares its token.
 
-1. Create the production app and add it to a server, with the same `bot` scope as above.
+1. Create the production app and add it to a server, with the same `bot` scope and permissions as above.
 2. Install [Railway's GitHub App](https://github.com/apps/railway-app) and give it access to this repo. Without it, pushes don't deploy.
 3. In Railway, create a project from **GitHub Repo** and pick this repo from the list. Don't paste its URL, or Railway may treat it as a public template and hide **Wait for CI**.
 4. Add a PostgreSQL database to the project. Leave public access off.

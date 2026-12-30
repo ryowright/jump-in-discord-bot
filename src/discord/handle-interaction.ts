@@ -1,35 +1,52 @@
-import { MessageFlags, type ChatInputCommandInteraction, type Interaction } from 'discord.js';
-import type { Logger } from 'pino';
-import type { Command } from './commands/command.js';
+import {
+  MessageFlags,
+  type ChatInputCommandInteraction,
+  type Interaction,
+  type MessageComponentInteraction,
+} from 'discord.js';
+import type { Command, CommandContext } from './commands/command.js';
 
-/** Runs the matching slash command. A failing command is logged and never crashes the bot. */
+/** Runs the matching command, button or menu. A failure is logged and never crashes the bot. */
 export async function handleInteraction(
   interaction: Interaction,
   commands: readonly Command[],
-  logger: Logger,
+  context: CommandContext,
 ): Promise<void> {
-  if (!interaction.isChatInputCommand()) return;
+  if (!interaction.isChatInputCommand() && !interaction.isMessageComponent()) return;
 
-  const { commandName } = interaction;
+  const { logger } = context;
+  // Buttons and menus have custom IDs such as "setup:pick-role".
+  const customId = interaction.isMessageComponent() ? interaction.customId : undefined;
+  const commandName = interaction.isMessageComponent()
+    ? interaction.customId.split(':')[0]
+    : interaction.commandName;
   try {
     const command = commands.find(({ data }) => data.name === commandName);
-    if (!command) {
-      logger.warn({ commandName }, 'Unknown command. Are the registered commands up to date?');
-      await replyPrivately(interaction, 'I don’t know that command. It may have been removed.');
+    if (interaction.isMessageComponent()) {
+      if (command?.handleComponent) {
+        await command.handleComponent(interaction, context);
+        return;
+      }
+    } else if (command) {
+      await command.execute(interaction, context);
       return;
     }
-    await command.execute(interaction);
+    logger.warn({ commandName, customId }, 'Unknown command. Are the registered commands up to date?');
+    await replyPrivately(interaction, 'I don’t know that command. It may have been removed.');
   } catch (error) {
-    logger.error({ err: error, commandName }, 'Command failed');
+    logger.error({ err: error, commandName, customId }, 'Command failed');
     try {
-      await replyPrivately(interaction, 'Something went wrong. Please try again.');
+      await replyPrivately(interaction, 'Something went wrong. Please run the command again.');
     } catch (replyError) {
-      logger.warn({ err: replyError, commandName }, 'Could not send the error reply');
+      logger.warn({ err: replyError, commandName, customId }, 'Could not send the error reply');
     }
   }
 }
 
-async function replyPrivately(interaction: ChatInputCommandInteraction, content: string) {
+async function replyPrivately(
+  interaction: ChatInputCommandInteraction | MessageComponentInteraction,
+  content: string,
+) {
   const message = { content, flags: MessageFlags.Ephemeral } as const;
   if (interaction.replied || interaction.deferred) await interaction.followUp(message);
   else await interaction.reply(message);
