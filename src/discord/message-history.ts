@@ -1,14 +1,14 @@
 import { DiscordAPIError, MessageType, Routes, SnowflakeUtil, type APIMessage, type Guild } from 'discord.js';
 import type { Logger } from 'pino';
 import { settings } from '../config/settings.js';
-import type { ChatMessage } from '../core/chat-message.js';
+import type { ChatMessage, JoinDate } from '../core/chat-message.js';
 import type { Db } from '../db/client.js';
 import { listOptOuts } from '../db/opt-outs.js';
 import { loadSetup } from '../db/setup.js';
 import { canBeAudience, findAudience, findChannelProblem, type ChannelProblem } from './channel-access.js';
 import { isFromPerson } from './channel-activity.js';
 import { startDeadline, type Deadline } from './deadline.js';
-import { findJoinDates, type JoinDate } from './join-dates.js';
+import { findJoinDates } from './join-dates.js';
 import { requireMessageContent } from './message-content.js';
 
 /** The most Discord returns at once */

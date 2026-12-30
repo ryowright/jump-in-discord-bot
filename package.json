@@ -14,6 +14,7 @@
     "register": "tsx --env-file-if-exists=.env src/scripts/register-commands.ts",
     "register:prod": "tsx --env-file-if-exists=.env.production src/scripts/register-commands.ts",
     "history": "tsx --env-file-if-exists=.env src/scripts/read-history.ts",
+    "candidates": "tsx --env-file-if-exists=.env src/scripts/find-candidates.ts",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "prisma generate && prisma migrate dev",

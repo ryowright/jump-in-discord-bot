@@ -1,4 +1,6 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 /** Starting guesses to tune in test servers. */
 export const settings = {
@@ -20,4 +22,24 @@ export const settings = {
   historyTimeoutMs: 60_000,
   /** Join dates not found by then count as unknown */
   joinDateTimeoutMs: 30_000,
+  /** A pause this long starts a new conversation */
+  conversationGapMs: 10 * MINUTE_MS,
+  /** A reply can bring back a conversation that went quiet less than this long ago */
+  conversationRevivalMs: 3 * DAY_MS,
+  /** Only this many messages per person earn a conversation points, starting with their first */
+  scoredMessagesPerPerson: 5,
+  /** A message with this many words has some substance */
+  substanceWords: 4,
+  /** A conversation needs this many people who each wrote a message with substance */
+  peopleWithSubstance: 2,
+  /** Someone is a newcomer for this long after joining */
+  newcomerMs: 7 * DAY_MS,
+  /** A newcomer's message isn't ignored until it has waited this long */
+  newcomerWaitMs: 10 * MINUTE_MS,
+  /** A question isn't unanswered until it has waited this long */
+  questionWaitMs: 2 * HOUR_MS,
+  /** Shorter questions, such as "why?", are part of a back-and-forth */
+  questionWords: 2,
+  /** The most messages from one person in each list of messages that may need an answer */
+  unansweredPerPerson: 3,
 } as const;
