@@ -72,9 +72,11 @@ export function addServer(
   });
 }
 
-interface Request {
+export interface Request {
   method: string;
   fullRoute: string;
+  query?: URLSearchParams;
+  signal?: AbortSignal;
   body?: unknown;
 }
 export interface Reply {
@@ -84,13 +86,13 @@ export interface Reply {
 }
 
 /** Answers every request the bot makes and keeps what it sent. */
-export function fakeNetwork(client: Client, answers: Record<string, () => unknown> = {}) {
+export function fakeNetwork(client: Client, answers: Record<string, (request: Request) => unknown> = {}) {
   const requests: Request[] = [];
   vi.spyOn(client.rest, 'request').mockImplementation((options) => {
     const request = options as Request;
     requests.push(request);
     const answer = Object.entries(answers).find(([route]) => request.fullRoute.endsWith(route))?.[1];
-    if (answer) return Promise.resolve().then(answer);
+    if (answer) return Promise.resolve(request).then(answer);
     return Promise.resolve({ id: '1', channel_id: '1', type: 0, author: { id: BOT, username: 'bot' }, content: '' });
   });
   /** Everything shown to the user, oldest first */

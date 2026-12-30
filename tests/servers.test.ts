@@ -98,7 +98,11 @@ describe('server events', () => {
     return {
       client,
       ready: () =>
-        client.emit(Events.ClientReady, { user: { tag: 'bot' }, guilds: client.guilds } as Client<true>),
+        client.emit(Events.ClientReady, {
+          user: { tag: 'bot' },
+          guilds: client.guilds,
+          application: { flags: { bitfield: 0 } },
+        } as Client<true>),
       join: (id: string) => {
         client.guilds.cache.set(id, guild(id));
         client.emit(Events.GuildCreate, guild(id));

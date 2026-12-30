@@ -8,8 +8,9 @@ You need Node 24, Docker and a Discord app for development. On Windows, turn on 
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an app and copy its bot token.
 2. Under **Installation > Default Install Settings > Guild Install**, add the `bot` scope next to `applications.commands`. Under **Permissions**, add **View Channels** and **Read Message History**, then save. Without `bot`, the install link works but the bot never joins the server.
-3. Open the install link and add the bot to a test server.
-4. Set up and start the bot:
+3. On the **Bot** page, under **Privileged Gateway Intents**, turn on **Message Content Intent**, then save. Without it, message text arrives blank.
+4. Open the install link and add the bot to a test server.
+5. Set up and start the bot:
 
    ```bash
    nvm install
@@ -21,9 +22,13 @@ You need Node 24, Docker and a Discord app for development. On Windows, turn on 
    npm run dev
    ```
 
-5. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R. Then run `/setup` to pick the channels to watch.
+6. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R. Then run `/setup` to pick the channels to watch.
 
 Run `npm run check` before committing. The tests need Postgres running, and use their own `jumpin_test` database.
+
+## Check what the bot reads
+
+After picking channels with `/setup`, run `npm run history` to read the last 7 days and print a count for each channel. It works while the bot is running. It never prints message text and saves nothing. If the bot is in several servers, it lists the command to run for each one.
 
 ## Change the bot's permissions
 
@@ -39,7 +44,7 @@ Changing the install settings doesn't change servers the bot is already in. Open
 
 Use a second Discord app for production, so the development bot never shares its token.
 
-1. Create the production app and add it to a server, with the same `bot` scope and permissions as above.
+1. Create the production app and add it to a server, with the same `bot` scope, permissions and **Message Content Intent** as above.
 2. Install [Railway's GitHub App](https://github.com/apps/railway-app) and give it access to this repo. Without it, pushes don't deploy.
 3. In Railway, create a project from **GitHub Repo** and pick this repo from the list. Don't paste its URL, or Railway may treat it as a public template and hide **Wait for CI**.
 4. Add a PostgreSQL database to the project. Leave public access off.

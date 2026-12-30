@@ -41,4 +41,17 @@ describe('createLogger', () => {
     expect(output()).toContain('logger.test.ts');
     expect(output()).not.toContain('secret');
   });
+
+  it('hides the text that JSON errors quote', () => {
+    const { logger, output } = capture();
+    try {
+      JSON.parse('{"content": secret message text');
+    } catch (error) {
+      expect(String(error)).toContain('secret');
+      logger.error({ err: error }, 'Could not read');
+    }
+    expect(output()).toContain('SyntaxError');
+    expect(output()).toContain('logger.test.ts');
+    expect(output()).not.toContain('secret');
+  });
 });
