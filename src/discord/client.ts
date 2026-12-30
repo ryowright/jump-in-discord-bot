@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import type { Db } from '../db/client.js';
 import { commands } from './commands/index.js';
 import { handleInteraction } from './handle-interaction.js';
+import { hasMessageContent, MESSAGE_CONTENT_HELP } from './message-content.js';
 
 export function createClient(db: Db, logger: Logger): Client {
   const client = new Client({
@@ -13,6 +14,7 @@ export function createClient(db: Db, logger: Logger): Client {
 
   client.once(Events.ClientReady, (ready) => {
     logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'Bot is online');
+    if (!hasMessageContent(ready.application.flags.bitfield)) logger.warn(MESSAGE_CONTENT_HELP);
   });
   client.on(Events.InteractionCreate, (interaction) => {
     void handleInteraction(interaction, commands, { db, logger });

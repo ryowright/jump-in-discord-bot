@@ -37,6 +37,6 @@ export async function readActivity(
 }
 
 /** Join notices carry a person's name, and webhooks such as news feeds aren't marked as bots. */
-function isFromPerson({ author, type, webhook_id: webhookId }: APIMessage) {
+export function isFromPerson({ author, type, webhook_id: webhookId }: APIMessage) {
   return !author.bot && !webhookId && (type === MessageType.Default || type === MessageType.Reply);
 }
