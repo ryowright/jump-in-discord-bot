@@ -1,0 +1,20 @@
+# Postgres for local development and tests. The bot itself doesn't run in Docker.
+services:
+  postgres:
+    image: postgres:18
+    # Port 5439, so it doesn't clash with other projects on Postgres's usual 5432
+    ports:
+      - '127.0.0.1:5439:5432'
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: jumpin
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
