@@ -37,9 +37,6 @@ tmp/
 # Local database dumps
 *.dump
 
-# Railway CLI
-.railway/
-
 # Claude Code personal settings
 .claude/settings.local.json
 CLAUDE.local.md
