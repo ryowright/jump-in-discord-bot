@@ -42,4 +42,42 @@ export const settings = {
   questionWords: 2,
   /** The most messages from one person in each list of messages that may need an answer */
   unansweredPerPerson: 3,
+  /** The AI looks at this many conversations, starting with the most points */
+  aiConversations: 10,
+  /** The AI looks at this many messages from each list of messages that may need an answer */
+  aiChecksPerList: 20,
+  /** The most one server's AI calls may cost per day. Resets at midnight UTC */
+  aiDailyLimitUsd: 0.25,
+  /** The most messages in one AI call */
+  aiBatchMessages: 100,
+  /** The most text in one AI call. Prompts over 100,000 tokens cost five times more per token */
+  aiBatchBytes: 50_000,
+  /** The AI reads only the newest part of a conversation that needs more calls than this */
+  aiBatchesPerConversation: 5,
+  /** When a conversation goes on in another call, this many of its messages are sent again for context */
+  aiLastMessages: 4,
+  /** The most messages checked for an answer in one AI call */
+  aiChecksPerBatch: 10,
+  /** Messages sent from before one that is checked for an answer */
+  checkMessagesBefore: 5,
+  /** Messages sent from after one that is checked for an answer */
+  checkMessagesAfter: 40,
+  /** An answer can come up to this long after the message */
+  checkAnswerMs: 3 * DAY_MS,
+  /** AI calls running at the same time for one server */
+  aiCallsAtOnce: 4,
+  /** How long to wait for one AI reply */
+  aiTimeoutMs: 60_000,
+  /** How long to wait before trying a failed AI call again, unless the AI service says */
+  aiRetryDelayMs: 2_000,
+  /** Skip the call instead when the AI service asks for a longer wait than this */
+  aiRetryDelayMaxMs: 30_000,
+  /** The most the AI may write per call, including its thinking */
+  aiMaxTokensOut: 8_000,
+  /** Longer summaries are refused */
+  summaryMaxLength: 120,
+  /** A summary sharing this many words in a row with a message counts as a quote */
+  summaryQuotedWords: 8,
+  /** After this many later messages in the same conversation, an opening is too old to link to */
+  openingExpiresAfter: 20,
 } as const;

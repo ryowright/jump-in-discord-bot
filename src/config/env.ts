@@ -8,6 +8,11 @@ export const discordEnvSchema = z.object({
     .default('info'),
 });
 
+/** What a script needs when it only talks to the AI. */
+export const aiEnvSchema = z.object({
+  ANTHROPIC_API_KEY: z.string(),
+});
+
 /** What the bot needs. */
 export const botEnvSchema = discordEnvSchema.extend({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must start with postgresql://' }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botEnvSchema, discordEnvSchema, EnvError, parseEnv } from '../src/config/env.js';
+import { aiEnvSchema, botEnvSchema, discordEnvSchema, EnvError, parseEnv } from '../src/config/env.js';
 
 describe('parseEnv', () => {
   it('returns the checked variables and defaults the log level to info', () => {
@@ -62,5 +62,11 @@ describe('botEnvSchema', () => {
     }
     expect(message).toContain('DATABASE_URL is not valid: must start with postgresql://');
     expect(message).not.toContain('secret');
+  });
+
+  it('asks for the AI key only where it is used', () => {
+    expect(() => parseEnv(aiEnvSchema, {})).toThrow('ANTHROPIC_API_KEY is missing');
+    const env = { DISCORD_TOKEN: 'abc', DATABASE_URL: 'postgresql://localhost/db' };
+    expect(parseEnv(botEnvSchema, env)).not.toHaveProperty('ANTHROPIC_API_KEY');
   });
 });
