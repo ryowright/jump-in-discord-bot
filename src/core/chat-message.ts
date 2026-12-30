@@ -11,3 +11,6 @@ export interface ChatMessage {
   mentionedUserIds: string[];
   reactionCount: number;
 }
+
+/** When someone joined, in milliseconds. Never treat "unknown" as a newcomer. */
+export type JoinDate = number | 'left' | 'unknown';

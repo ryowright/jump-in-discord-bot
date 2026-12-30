@@ -24,6 +24,7 @@ Use Node 24 (`nvm use`).
 | `npm run db:migrate -- --name <name>` | After a schema change: create a migration, apply it and update the client |
 | `npm run db:deploy` | Apply migrations. Railway runs it before each deploy |
 | `npm run history` | Read the watched channels of a test server and print a count for each. Add `-- <server ID>` if the bot is in several |
+| `npm run candidates` | Print the top 10 conversations and possible misses of a test server, with links instead of text. Add `-- --sample` for a made-up week, or `-- <server ID>` |
 | `npm run register` | Register slash commands for the app in `.env` |
 | `npm run register:prod` | Same, for the app in `.env.production` |
 | `npm run build`, then `npm start` | Build and run the way Railway does |

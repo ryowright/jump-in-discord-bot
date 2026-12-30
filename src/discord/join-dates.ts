@@ -1,9 +1,7 @@
 import { DiscordAPIError, RESTJSONErrorCodes, Routes, type APIGuildMember, type Guild } from 'discord.js';
 import type { Logger } from 'pino';
+import type { JoinDate } from '../core/chat-message.js';
 import { startDeadline } from './deadline.js';
-
-/** When someone joined, in milliseconds. Never treat "unknown" as a newcomer. */
-export type JoinDate = number | 'left' | 'unknown';
 
 /**
  * Looks up when people joined. Uses Discord's API directly because discord.js would keep the

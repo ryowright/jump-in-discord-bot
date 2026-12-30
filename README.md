@@ -30,6 +30,12 @@ Run `npm run check` before committing. The tests need Postgres running, and use 
 
 After picking channels with `/setup`, run `npm run history` to read the last 7 days and print a count for each channel. It works while the bot is running. It never prints message text and saves nothing. If the bot is in several servers, it lists the command to run for each one.
 
+## Check what the bot finds
+
+Run `npm run candidates` to print the top 10 conversations of the last 7 days, then messages from newcomers and questions that may have gone unanswered. Each has a link that opens it in Discord. Like `npm run history`, it never prints message text and saves nothing.
+
+If your test server is quiet, run `npm run candidates -- --sample`. It ranks the made-up chats in `src/scripts/sample-chats.ts` the same way, without Discord or the database. The numbers to tune are in `src/config/settings.ts`.
+
 ## Change the bot's permissions
 
 Changing the install settings doesn't change servers the bot is already in. Open the install link again and approve it for the same server, or give the bot a role with the new permissions. Don't kick the bot first, because that deletes the server's data.
