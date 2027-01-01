@@ -8,6 +8,8 @@ export interface AiTools {
   client: AiClient;
   budget: AiBudget;
   logger: Logger;
+  /** Once this is aborted, no more calls start. Running ones finish, so their real cost is saved. */
+  signal?: AbortSignal;
 }
 
 export interface BatchOptions extends SummaryLimits {
@@ -31,7 +33,7 @@ export async function analyzeBatch(
   tools: AiTools,
   options: BatchOptions,
 ): Promise<BatchOutcome> {
-  const { client, logger } = tools;
+  const { client, logger, signal } = tools;
   const prompt = buildPrompt(batch, labels);
   const most = client.estimateMost(prompt);
   /** Usable, but missing a summary */
@@ -39,6 +41,7 @@ export async function analyzeBatch(
   let reason: BatchFailure = 'broken_reply';
 
   for (const isLastTry of [false, true]) {
+    if (isLastTry && signal?.aborted) break;
     const attempt = await callOnce(() => client.ask(prompt), purpose, most, tools);
     if (!attempt.ok) {
       reason = attempt.reason;

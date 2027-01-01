@@ -43,6 +43,28 @@ enum ClickSource {
   trending
 }
 
+enum PreviewStatus {
+  running
+  ready
+  nothing_found
+  /// Ended without a result
+  stopped
+}
+
+enum PreviewProblem {
+  ai_failed
+  limit_reached
+  out_of_time
+  discord_failed
+  interrupted
+}
+
+enum PreviewItemKind {
+  newcomer
+  question
+  conversation
+}
+
 model Server {
   /// Discord server ID
   id                String       @id
@@ -66,6 +88,7 @@ model Server {
   aiCalls        AiCall[]
   weeklyTotals   WeeklyTotal[]
   testResults    TestResult[]
+  previews       Preview[]
 }
 
 model Channel {
@@ -88,7 +111,8 @@ model Conversation {
   id               String             @id @default(uuid(7)) @db.Uuid
   serverId         String
   channelId        String
-  /// Written by AI. Must stay free of names and quotes.
+  /// Written by AI. Must stay free of names and quotes. Empty for a newcomer or question in a preview
+  /// when the AI didn't write a usable one.
   summary          String
   messageIds       String[]
   openingMessageId String?
@@ -106,6 +130,7 @@ model Conversation {
   channel      Channel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
   participants Participant[]
   clicks       Click[]
+  previewItem  PreviewItem?
 
   @@index([serverId, lastActivityAt])
   @@index([channelId, lastActivityAt])
@@ -224,4 +249,46 @@ model TestResult {
   server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
   @@index([serverId, week])
+}
+
+/// What an owner sees after setup. Kept so /setup can bring it back.
+model Preview {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  serverId         String
+  /// Who ran it. Nobody else may see it.
+  userId           String
+  status           PreviewStatus   @default(running)
+  /// Why it ended early. A ready one can have this too, when some items may be missing.
+  problem          PreviewProblem?
+  /// The channels and role it was made with
+  channelIds       String[]
+  audienceRoleId   String?
+  unreadChannelIds String[]        @default([])
+  messagesRead     Int             @default(0)
+  daysBack         Int
+  startedAt        DateTime        @default(now()) @db.Timestamptz(3)
+  /// Updated while it runs. If this gets old, the bot stopped partway.
+  aliveAt          DateTime        @default(now()) @db.Timestamptz(3)
+  finishedAt       DateTime?       @db.Timestamptz(3)
+
+  server Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  items  PreviewItem[]
+
+  @@index([serverId, userId, startedAt])
+}
+
+model PreviewItem {
+  /// A newcomer's message or a question is saved as a conversation with one message
+  conversationId String          @id @db.Uuid
+  previewId      String          @db.Uuid
+  /// Counts from 0
+  position       Int
+  kind           PreviewItemKind
+  linkMessageId  String
+  linkType       OpeningType
+
+  preview      Preview      @relation(fields: [previewId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([previewId, position])
 }

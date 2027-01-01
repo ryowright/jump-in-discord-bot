@@ -64,7 +64,17 @@ const agree = ({ input }: Sent, changes: object = {}) => ({
 async function analyze(
   samples: AiSample[],
   answer: (sent: Sent, call: number) => Reply | Promise<Reply>,
-  { budget, ...changes }: Partial<AnalyzeOptions> & { budget?: AiBudget; aiTimeoutMs?: number } = {},
+  {
+    budget,
+    signal,
+    onProgress,
+    ...changes
+  }: Partial<AnalyzeOptions> & {
+    budget?: AiBudget;
+    aiTimeoutMs?: number;
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+  } = {},
 ) {
   const sent: Sent[] = [];
   const costs: Usage[] = [];
@@ -90,6 +100,7 @@ async function analyze(
       },
     },
     logger: createLogger('debug', { write: (line) => void logs.push(line) }),
+    signal,
   };
 
   // Each sample gets its own channel.
@@ -107,6 +118,7 @@ async function analyze(
     prepared.flatMap(({ channels }) => channels),
     tools,
     options,
+    onProgress,
   );
   return { analysis, sent, costs, logs: logs.join('') };
 }
@@ -165,7 +177,7 @@ describe('broken replies', () => {
 
   it.each(broken)('tries once more after %s, then skips the batch', async (_, answer, reason) => {
     const { analysis, sent, logs } = await analyze([talk(), ignored], (request) => answer(request));
-    expect(analysis).toEqual({ conversations: [], newcomers: [], questions: [], failures: [{ purpose: 'answer_check', reason }, { purpose: 'conversation', reason }] });
+    expect(analysis).toEqual({ conversations: [], newcomers: [], questions: [], unsafeIds: new Set(), failures: [{ purpose: 'answer_check', reason }, { purpose: 'conversation', reason }] });
     expect(sent).toHaveLength(4);
     expect(logs).toContain('Skipped a batch');
     expect(logs).not.toContain('secret');
@@ -345,10 +357,11 @@ describe('the spending limit', () => {
     };
     const emoji: AiSample = { title: 'emoji', lines: talk(100).lines.map((line) => ({ ...line, text: `${line.text} ${'🌱'.repeat(100)}` })) };
     await analyze([emoji], (request) => agree(request), { budget });
-    // Stays under the price step, and lets several calls run at once.
+    // Stays under the price step. All calls running at once may hold at most half of the daily limit,
+    // or a second preview on the same day could be refused while there is money left.
     expect(reserved[0]?.tokensIn).toBeGreaterThan(100 * 400);
     expect(reserved[0]?.tokensIn).toBeLessThan(100_000);
-    expect(reserved[0]?.costUsd).toBeLessThan(settings.aiDailyLimitUsd / settings.aiCallsAtOnce / 4);
+    expect(reserved[0]?.costUsd).toBeLessThan(settings.aiDailyLimitUsd / settings.aiCallsAtOnce / 2);
   });
 });
 
@@ -356,4 +369,49 @@ it('charges the higher price for the whole call above 100,000 tokens', () => {
   expect(countCost(100_000, 1_000, false).costUsd).toBeCloseTo(0.0105, 8);
   expect(countCost(100_001, 1_000, false).costUsd).toBeCloseTo(0.0525, 5);
   expect(countCost(100_000, 1_000, true).costUsd).toBeCloseTo(0.01155, 8);
+});
+
+describe('a time limit for everything', () => {
+  it('returns what is ready, starts nothing new, and still saves what a running call cost', async () => {
+    const limit = new AbortController();
+    let answerLate = () => {};
+    const late = new Promise<void>((resolve) => (answerLate = resolve));
+    const { analysis, sent, costs } = await analyze(
+      [ignored, talk(), talk(), talk()],
+      async (request) => {
+        if (request.input.check_ids.length > 0) return agree(request);
+        setTimeout(() => limit.abort(), 20);
+        await late;
+        return agree(request);
+      },
+      { signal: limit.signal, aiCallsAtOnce: 2 },
+    );
+    expect(analysis.newcomers).toHaveLength(1);
+    expect(analysis.conversations).toEqual([]);
+    expect(analysis.failures).toEqual(Array(3).fill({ purpose: 'conversation', reason: 'out_of_time' }));
+    expect(sent).toHaveLength(3);
+
+    const reserved = costs.at(-1)?.costUsd;
+    answerLate();
+    await vi.waitFor(() => expect(costs.at(-1)?.costUsd).toBeLessThan(reserved ?? 0));
+    expect(sent).toHaveLength(3);
+    expect(analysis.conversations).toEqual([]);
+    expect(analysis.failures).toHaveLength(3);
+  });
+
+  it('doesn’t start the next part of a long conversation, or a second try', async () => {
+    const limit = new AbortController();
+    const long = await analyze([talk(150)], (request) => (limit.abort(), agree(request)), { signal: limit.signal });
+    expect(long.sent).toHaveLength(1);
+    const again = new AbortController();
+    const retried = await analyze([talk()], () => (again.abort(), 'not JSON'), { signal: again.signal });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(retried.sent).toHaveLength(1);
+  });
+
+  it('reports how far it is', async () => {
+    const onProgress = vi.fn();
+    await analyze([talk(), talk()], (request) => agree(request), { onProgress });
+    expect(onProgress.mock.calls).toEqual([[0, 2], [1, 2], [2, 2]]);
+  });
 });

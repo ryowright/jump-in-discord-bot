@@ -14,9 +14,14 @@ import {
 } from 'discord.js';
 import { settings } from '../../config/settings.js';
 import { pickBusiest } from '../../core/busiest-channels.js';
+import { loadLatestPreview } from '../../db/previews.js';
+import { turnOn } from '../../db/servers.js';
 import { loadSetup, saveSetup, type Setup } from '../../db/setup.js';
 import { canBeAudience, findAudience, findChannelProblem, membersNeedRole } from '../channel-access.js';
 import { readActivity } from '../channel-activity.js';
+import { openPreviewItem } from '../preview-items.js';
+import { stillWorkingScreen, turnedOnNotice } from '../preview-messages.js';
+import { canLookAgain, createPreviewScreen, isOutdated } from '../preview-screen.js';
 import {
   channelScreen,
   introScreen,
@@ -24,6 +29,7 @@ import {
   roleScreen,
   setupActions,
   type RefusedChannel,
+  type Screen,
 } from '../setup-messages.js';
 import type { Command, CommandContext } from './command.js';
 
@@ -32,21 +38,36 @@ type Component = MessageComponentInteraction<'cached'>;
 export const setup: Command = {
   data: new SlashCommandBuilder()
     .setName('setup')
-    .setDescription('Choose which channels Jump In watches')
+    .setDescription('Set up Jump In and see what you missed')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(InteractionContextType.Guild)
     .toJSON(),
 
-  async execute(interaction) {
+  async execute(interaction, context) {
     if (await refuse(interaction)) return;
-    await interaction.reply({ ...introScreen, flags: MessageFlags.Ephemeral });
+    if (!interaction.inCachedGuild()) return;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    // The private message disappears when Discord reloads, so pick up where the owner stopped.
+    const { guild, user } = interaction;
+    if (context.previews.follow(guild.id, user.id, (screen) => interaction.editReply(screen))) return;
+    const saved = await loadSetup(context.db, guild.id);
+    const preview = await loadLatestPreview(context.db, { serverId: guild.id, userId: user.id }, settings);
+    if (saved.watchedChannelIds.length === 0) await interaction.editReply(introScreen);
+    else if (preview?.status === 'running') await interaction.editReply(stillWorkingScreen);
+    else if (preview) await interaction.editReply(await createPreviewScreen(guild, context.db, preview));
+    else await showChannels(interaction, context, saved);
   },
 
   async handleComponent(interaction, context) {
     if (await refuse(interaction)) return;
     if (!interaction.inCachedGuild()) return;
 
-    const action = interaction.customId.split(':')[1];
+    const [, action, detail] = interaction.customId.split(':');
+    if (action === setupActions.openItem) {
+      await openPreviewItem(interaction, context, detail ?? '');
+      return;
+    }
     // Finding the busiest channels can take seconds, so say what's happening.
     if (action === setupActions.chooseChannels) await interaction.update(loadingScreen);
     else await interaction.deferUpdate();
@@ -84,6 +105,17 @@ export const setup: Command = {
           interaction.isChannelSelectMenu() ? interaction.values : [],
         );
         break;
+      case setupActions.preview:
+        await showPreview(interaction, context, saved, detail);
+        break;
+      case setupActions.turnOn: {
+        const { guild, user } = interaction;
+        await turnOn(context.db, guild.id);
+        const preview = await loadLatestPreview(context.db, { serverId: guild.id, userId: user.id }, settings);
+        if (preview?.status === 'ready') await interaction.editReply(await createPreviewScreen(guild, context.db, preview));
+        await interaction.followUp({ content: turnedOnNotice, flags: MessageFlags.Ephemeral });
+        break;
+      }
       default:
         await showChannels(interaction, context, saved);
     }
@@ -101,16 +133,55 @@ async function refuse(interaction: ChatInputCommandInteraction | MessageComponen
   return true;
 }
 
+/** Shows the saved preview if a new one would find the same, and makes a new one otherwise. */
+async function showPreview(interaction: Component, context: CommandContext, saved: Setup, which: string | undefined) {
+  const { guild, user } = interaction;
+  const show = (screen: Screen) => interaction.editReply(screen);
+  if (context.previews.follow(guild.id, user.id, show)) return;
+
+  const owner = { serverId: guild.id, userId: user.id };
+  const earlier = which === 'earlier' ? await loadLatestPreview(context.db, owner, settings, 'ready') : undefined;
+  if (earlier) {
+    await show(await createPreviewScreen(guild, context.db, earlier));
+    return;
+  }
+  const preview = await loadLatestPreview(context.db, owner, settings);
+  if (preview?.status === 'running') {
+    await show(stillWorkingScreen);
+    return;
+  }
+  const isWorthMaking =
+    !preview ||
+    (canLookAgain(guild, preview, saved) && (which === 'again' || preview.status === 'stopped' || isOutdated(guild, preview, saved)));
+  if (!isWorthMaking) {
+    await show(await createPreviewScreen(guild, context.db, preview));
+    return;
+  }
+
+  const audience = findAudience(guild, saved.audienceRoleId);
+  const canRead =
+    audience && canBeAudience(audience) && checkChannels(guild, saved.watchedChannelIds, audience).allowed.length > 0;
+  if (!canRead) {
+    // Says what is wrong with the role or the channels.
+    await showChannels(interaction, context, saved);
+    return;
+  }
+  context.previews.start(guild, user.id, saved, show);
+}
+
 async function showChannels(
-  interaction: Component,
+  interaction: Component | ChatInputCommandInteraction<'cached'>,
   { logger }: CommandContext,
   saved: Setup,
   extra: { refused?: RefusedChannel[]; notice?: string } = {},
 ) {
   const { guild } = interaction;
   const audience = findAudience(guild, saved.audienceRoleId);
-  if (!audience) {
-    await interaction.editReply(roleScreen('The member role you picked before was deleted.'));
+  if (!audience || !canBeAudience(audience)) {
+    const notice = audience
+      ? 'I can’t use your member role anymore, because it became an administrator role.'
+      : 'The member role you picked before was deleted.';
+    await interaction.editReply(roleScreen(notice));
     return;
   }
 

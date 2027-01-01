@@ -16,6 +16,8 @@ export const aiEnvSchema = z.object({
 /** What the bot needs. */
 export const botEnvSchema = discordEnvSchema.extend({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must start with postgresql://' }),
+  /** Without it the bot stays online but can't make previews. */
+  ANTHROPIC_API_KEY: z.string().optional(),
 });
 
 export class EnvError extends Error {

@@ -16,6 +16,7 @@
     "history": "tsx --env-file-if-exists=.env src/scripts/read-history.ts",
     "candidates": "tsx --env-file-if-exists=.env src/scripts/find-candidates.ts",
     "samples": "tsx --env-file-if-exists=.env src/scripts/try-ai-samples.ts",
+    "time-preview": "tsx --env-file-if-exists=.env src/scripts/time-preview.ts",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "prisma generate && prisma migrate dev",

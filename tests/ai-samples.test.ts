@@ -50,6 +50,7 @@ describe('gradeSample', () => {
     ],
     newcomers: [{ message, summary: 'Says hi', answered: false, wantsResponse: true, safeToShow: true }],
     questions: [],
+    unsafeIds: new Set<string>(),
     failures: [],
   };
   const conversation = (changes: object): Analysis => ({

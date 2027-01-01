@@ -17,6 +17,9 @@ export const setupActions = {
   changeRole: 'change-role',
   pickRole: 'pick-role',
   everyone: 'everyone',
+  preview: 'preview',
+  openItem: 'open-item',
+  turnOn: 'turn-on',
 } as const;
 
 export interface RefusedChannel {
@@ -24,7 +27,7 @@ export interface RefusedChannel {
   problem: ChannelProblem;
 }
 
-interface Screen {
+export interface Screen {
   content: string;
   components: ActionRowBuilder<MessageActionRowComponentBuilder>[];
 }
@@ -91,6 +94,7 @@ export function channelScreen(state: {
   if (selected.length > 0) menu.setDefaultChannels(selected);
 
   const buttons = [button(setupActions.changeRole, 'Change member role')];
+  if (watched.length > 0) buttons.unshift(button(setupActions.preview, 'See what I missed', ButtonStyle.Primary));
   if (selected === suggested && suggested.length > 0) {
     buttons.unshift(button(setupActions.watchSuggested, 'Watch these channels', ButtonStyle.Primary));
   }
@@ -126,11 +130,11 @@ function describeRefused(refused: RefusedChannel[]) {
   return `**I can’t watch:**\n${lines.join('\n')}`;
 }
 
-function mention(channelIds: string[]) {
+export function mention(channelIds: string[]) {
   return channelIds.map((id) => `<#${id}>`).join(' ');
 }
 
-function joinParts(parts: string[]) {
+export function joinParts(parts: string[]) {
   return parts.filter(Boolean).join('\n\n');
 }
 
@@ -138,10 +142,10 @@ function customId(...parts: string[]) {
   return ['setup', ...parts].join(':');
 }
 
-function button(action: string, label: string, style = ButtonStyle.Secondary) {
+export function button(action: string, label: string, style = ButtonStyle.Secondary) {
   return new ButtonBuilder().setCustomId(customId(action)).setLabel(label).setStyle(style);
 }
 
-function row(...components: MessageActionRowComponentBuilder[]) {
+export function row(...components: MessageActionRowComponentBuilder[]) {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(components);
 }
