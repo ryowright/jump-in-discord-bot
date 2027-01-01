@@ -170,12 +170,18 @@ export function linkScreen(item: SavedPreviewItem, url: string, isReplacement: b
 
 function describeItem(item: SavedPreviewItem, index: number) {
   const { kind, conversation } = item;
-  const summary = conversation.summary ? escapeMarkdown(conversation.summary) : 'Open it to see what they wrote.';
-  return `**${index + 1}. ${headings[kind]}** · ${mention([conversation.channelId])} · ${relativeTime(conversation.lastActivityAt)}\n${summary}`;
+  const summary = conversation.summary ? showAsText(conversation.summary) : 'Open it to see what they wrote.';
+  // Without the backslash, Discord makes this a numbered list and moves the rest to the next line.
+  return `**${index + 1}\\. ${headings[kind]}** · ${mention([conversation.channelId])} · ${relativeTime(conversation.lastActivityAt)}\n${summary}`;
 }
 
 function describeItemDetails({ kind, conversation }: SavedPreviewItem) {
-  return `**${escapeMarkdown(conversation.summary || headings[kind])}**\n${mention([conversation.channelId])} · ${relativeTime(conversation.lastActivityAt)}`;
+  return `**${showAsText(conversation.summary || headings[kind])}**\n${mention([conversation.channelId])} · ${relativeTime(conversation.lastActivityAt)}`;
+}
+
+/** Keeps Discord from turning any part of the text into formatting, such as a list or a heading. */
+function showAsText(text: string) {
+  return escapeMarkdown(text, { heading: true, bulletedList: true, numberedList: true, maskedLink: true });
 }
 
 function describeReading(state: { messagesRead: number; channelsRead: number; daysBack: number }) {

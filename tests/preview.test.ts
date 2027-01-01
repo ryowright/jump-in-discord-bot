@@ -7,7 +7,7 @@ import { keepPreviewAlive, startPreview, type SavedPreviewItem } from '../src/db
 import { addServer as saveServer, isTurnedOn } from '../src/db/servers.js';
 import { saveSetup } from '../src/db/setup.js';
 import { createClient } from '../src/discord/client.js';
-import { nothingScreen, readyScreen } from '../src/discord/preview-messages.js';
+import { linkScreen, nothingScreen, readyScreen } from '../src/discord/preview-messages.js';
 import { createPreviewRuns } from '../src/discord/preview-runs.js';
 import { createLogger } from '../src/logger.js';
 import {
@@ -194,7 +194,7 @@ describe('making a preview', () => {
 
     expect(texts().some((text) => text.includes('Looking for what you missed'))).toBe(true);
     expect(preview.content).toContain('I read 8 messages in 1 channel, going back up to 7 days. Only you can see this.');
-    expect(preview.content).toMatch(/1\. A newcomer[\s\S]*2\. A question[\s\S]*3\. A conversation/);
+    expect(preview.content).toMatch(/\*\*1\\\. A newcomer.*<t:[\s\S]*\*\*2\\\. A question.*<t:[\s\S]*\*\*3\\\. A conversation/);
     expect(labels(preview)).toEqual(['1. Say hi', '2. Help answer', '3. Weigh in', 'Turn it on', 'Change channels']);
     // The first answer decides who sees the message. After that, only that message is edited.
     expect(replies().filter(({ type }) => type === 5).every(({ message }) => message.flags === MessageFlags.Ephemeral)).toBe(true);
@@ -300,7 +300,7 @@ describe('when there is little to show', () => {
       ai: (request) => agree(request, { summary: 'User 1 says hello' }),
     });
     const preview = await until(READY, { button: 'preview' });
-    expect(preview.content).toMatch(/1\. A newcomer.*\nOpen it to see what they wrote\./);
+    expect(preview.content).toMatch(/1\\\. A newcomer.*\nOpen it to see what they wrote\./);
     expect(preview.content).not.toContain('User 1');
     expect(asked).toHaveLength(2);
     const reply = await until('**A newcomer who may not have had a reply**', press(preview, '1. Say hi'));
@@ -669,6 +669,18 @@ describe('the longest preview', () => {
       } as SavedPreviewItem['conversation'],
     }),
   );
+
+  it('shows a summary as plain text, even when it looks like a list or a heading', () => {
+    const [item] = items;
+    const summaries = ['1. First pick', '- A dash', '# A title', '**Bold**'];
+    for (const summary of summaries) {
+      const conversation = { ...item!.conversation, summary };
+      const { content } = linkScreen({ ...item!, conversation }, 'https://discord.com', false);
+      // The summary comes right after the two stars that make it bold.
+      expect(content.startsWith(`**${summary}`)).toBe(false);
+      expect(content.replaceAll('\\', '')).toContain(summary);
+    }
+  });
 
   it('fits in one Discord message', () => {
     const state = { messagesRead: 50_000, channelsRead: 1, daysBack: 30, unreadChannelIds: channelIds, canLookAgain: true };
