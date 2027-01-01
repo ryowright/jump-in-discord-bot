@@ -8,6 +8,8 @@ export interface ChatMessage {
   /** Empty for messages with only an image, sticker or forward */
   text: string;
   replyToId?: string;
+  /** True when someone started a thread from it */
+  hasThread?: true;
   mentionedUserIds: string[];
   reactionCount: number;
 }

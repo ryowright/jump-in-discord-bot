@@ -26,6 +26,7 @@ Use Node 24 (`nvm use`).
 | `npm run history` | Read the watched channels of a test server and print a count for each. Add `-- <server ID>` if the bot is in several |
 | `npm run candidates` | Print the top 10 conversations and possible misses of a test server, with links instead of text. Add `-- --sample` for a made-up week, or `-- <server ID>` |
 | `npm run samples` | Send the made-up chats in `src/scripts/ai-samples.ts` to the real AI and print what it says. **Costs money, so ask first.** Add `-- --repeat 3` to run each three times, or `-- --only <words in a title>` |
+| `npm run time-preview` | Time the AI part of a preview on a made-up busy week. **Costs money, so ask first.** Add `-- --dry-run` to only count, for free |
 | `npm run register` | Register slash commands for the app in `.env` |
 | `npm run register:prod` | Same, for the app in `.env.production` |
 | `npm run build`, then `npm start` | Build and run the way Railway does |

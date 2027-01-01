@@ -23,6 +23,7 @@ You need Node 24, Docker and a Discord app for development. On Windows, turn on 
    ```
 
 6. Type `/ping` in the test server. If it isn't listed, reload Discord with Ctrl+R. Then run `/setup` to pick the channels to watch.
+7. To make previews, add an `ANTHROPIC_API_KEY` to `.env` ([how to get one](#check-what-the-ai-says)) and restart the bot. Then run `/setup` and press **See what I missed**. Each preview should cost a few cents, and a server can't spend more than $0.25 a day.
 
 Run `npm run check` before committing. The tests need Postgres running, and use their own `jumpin_test` database.
 
@@ -49,7 +50,13 @@ This costs money, a few cents at most: the script stops before it spends more th
 
 Replies vary a little, so run `npm run samples -- --repeat 3` after changing the instructions. To run some of them, add words from a title: `npm run samples -- --only newcomer`.
 
-Nothing else needs the key yet: not the bot, not the tests.
+The bot uses the same key for previews. Without it, the bot stays online but can't make them. The tests never need a key.
+
+## Check how fast a preview is
+
+A preview should take under 3 minutes. `npm run time-preview` sends a made-up busy week to the real AI and prints how long it took and what it cost. **This costs money**, and never more than $0.25. Add `-- --dry-run` to count the messages for free. It can't tell how long Discord takes to send the messages.
+
+For a real preview, look for `Preview finished` in the bot's logs. It lists how long each step took, how many items it found and what the AI cost, and never any message text.
 
 ## Change the bot's permissions
 
@@ -69,9 +76,10 @@ Use a second Discord app for production, so the development bot never shares its
 2. Install [Railway's GitHub App](https://github.com/apps/railway-app) and give it access to this repo. Without it, pushes don't deploy.
 3. In Railway, create a project from **GitHub Repo** and pick this repo from the list. Don't paste its URL, or Railway may treat it as a public template and hide **Wait for CI**.
 4. Add a PostgreSQL database to the project. Leave public access off.
-5. In the bot service, under **Variables**, add `DISCORD_TOKEN` with the production app's token, and `DATABASE_URL` set to `${{Postgres.DATABASE_URL}}`. Use your database service's name if it isn't `Postgres`. The bot has no web server, so it needs no domain or health check.
+5. In the bot service, under **Variables**, add `DISCORD_TOKEN` with the production app's token, and `DATABASE_URL` set to `${{Postgres.DATABASE_URL}}`. Use your database service's name if it isn't `Postgres`. For previews, add `ANTHROPIC_API_KEY` too, with a separate key for production. The bot has no web server, so it needs no domain or health check.
 6. Set the bot service's pre-deploy command to `npm run db:deploy --if-present`. It updates the tables before each deploy, and a failure stops the deploy.
-7. Under **Settings > Source**, check that the branch is `main` and auto deploy is on, then turn on **Wait for CI**.
-8. Put the production token in `.env.production` on your computer and run `npm run register:prod`. Run it again whenever commands change.
+7. In the bot service's **Variables**, add `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` set to `10`. Railway otherwise stops the old copy at once during a deploy, so it can't tell an owner that their preview was interrupted.
+8. Under **Settings > Source**, check that the branch is `main` and auto deploy is on, then turn on **Wait for CI**.
+9. Put the production token in `.env.production` on your computer and run `npm run register:prod`. Run it again whenever commands change.
 
 Never connect a bot to another Discord app's database. When it starts, it deletes the data of every server its own app isn't in.

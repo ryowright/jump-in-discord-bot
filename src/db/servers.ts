@@ -16,3 +16,17 @@ export async function listServerIds(db: Db): Promise<string[]> {
   const servers = await db.server.findMany({ select: { id: true } });
   return servers.map(({ id }) => id);
 }
+
+/** Saves that the owner wants #trending. A paused server stays paused. */
+export async function turnOn(db: Db, serverId: string): Promise<void> {
+  const { count } = await db.server.updateMany({
+    where: { id: serverId, status: 'setting_up' },
+    data: { status: 'live' },
+  });
+  if (count === 0 && !(await isTurnedOn(db, serverId))) throw new Error('The server is not saved');
+}
+
+export async function isTurnedOn(db: Db, serverId: string): Promise<boolean> {
+  const server = await db.server.findUnique({ where: { id: serverId }, select: { status: true } });
+  return server !== null && server.status !== 'setting_up';
+}

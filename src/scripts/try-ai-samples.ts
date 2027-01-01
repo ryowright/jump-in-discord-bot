@@ -1,12 +1,12 @@
 import { parseArgs } from 'node:util';
 import { analyzeCandidates, stopsEverything, type AnalysisFailure } from '../ai/analyze.js';
-import type { AiBudget } from '../ai/budget.js';
 import { createClaude, type Usage } from '../ai/claude.js';
 import { aiEnvSchema, loadEnvOrExit } from '../config/env.js';
 import { settings } from '../config/settings.js';
 import { createLogger } from '../logger.js';
 import { describeSample, gradeSample, prepareSample } from './ai-sample-report.js';
 import { aiSamples } from './ai-samples.js';
+import { createMemoryBudget } from './memory-budget.js';
 
 // Sends the made-up chats in ai-samples.ts to the real AI and prints what it says. This costs money.
 // It needs no Discord connection or database, and saves nothing.
@@ -70,20 +70,3 @@ console.log(`${failed.length === 0 ? 'No sample failed.' : `Failed:\n- ${failed.
 ${calls.length} calls cost $${total.toFixed(4)}. Average per call: $${average(({ costUsd }) => costUsd).toFixed(5)}, \
 ${Math.round(average(({ tokensIn }) => tokensIn))} tokens in and ${Math.round(average(({ tokensOut }) => tokensOut))} out.`);
 if (failed.length > 0 || stop) process.exitCode = 1;
-
-/** Works like the daily limit of a server, but without a database. */
-function createMemoryBudget(spent: Usage[], mostUsd: number): AiBudget {
-  return {
-    reserve(_purpose, most) {
-      const total = spent.reduce((sum, { costUsd }) => sum + costUsd, 0);
-      if (total + most.costUsd > mostUsd) return Promise.resolve(undefined);
-      const index = spent.push(most) - 1;
-      return Promise.resolve({
-        settle(actual) {
-          spent[index] = actual;
-          return Promise.resolve();
-        },
-      });
-    },
-  };
-}

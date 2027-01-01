@@ -12,16 +12,16 @@ export const settings = {
   suggestionLookbackMs: 7 * DAY_MS,
   /** After this, /setup suggests from the channels it has checked so far */
   suggestionTimeoutMs: 5_000,
-  /** How far back to read messages for the preview */
+  /** How far back to read messages */
   historyLookbackMs: 7 * DAY_MS,
   /** The most messages read from one channel, newest first, including bots' messages */
   historyMessagesPerChannel: 2_000,
   /** How long to wait for Discord to say whether the app gets message text */
   messageContentCheckTimeoutMs: 10_000,
   /** Channels still being read after this keep what they have so far */
-  historyTimeoutMs: 60_000,
+  historyTimeoutMs: 45_000,
   /** Join dates not found by then count as unknown */
-  joinDateTimeoutMs: 30_000,
+  joinDateTimeoutMs: 20_000,
   /** A pause this long starts a new conversation */
   conversationGapMs: 10 * MINUTE_MS,
   /** A reply can bring back a conversation that went quiet less than this long ago */
@@ -65,7 +65,7 @@ export const settings = {
   /** An answer can come up to this long after the message */
   checkAnswerMs: 3 * DAY_MS,
   /** AI calls running at the same time for one server */
-  aiCallsAtOnce: 4,
+  aiCallsAtOnce: 10,
   /** How long to wait for one AI reply */
   aiTimeoutMs: 60_000,
   /** How long to wait before trying a failed AI call again, unless the AI service says */
@@ -80,4 +80,32 @@ export const settings = {
   summaryQuotedWords: 8,
   /** After this many later messages in the same conversation, an opening is too old to link to */
   openingExpiresAfter: 20,
+  /** The preview shows what is ready after this. Discord allows 15 minutes in all */
+  previewTimeoutMs: 140_000,
+  /** How far back to read when the preview would be empty */
+  previewFallbackLookbackMs: 30 * DAY_MS,
+  /** Extra time for reading further back */
+  previewFallbackTimeoutMs: 120_000,
+  /** The most items in a preview */
+  previewItems: 5,
+  /** The most newcomers in a preview, unless there is room left */
+  previewNewcomers: 2,
+  /** The most questions in a preview, unless there is room left */
+  previewQuestions: 2,
+  /** How often the progress message may change */
+  previewProgressMs: 3_000,
+  /** How often a running preview saves that it's still running */
+  previewHeartbeatMs: 10_000,
+  /** A running preview that hasn't saved that for this long was cut off, such as by a restart */
+  previewStaleMs: 30_000,
+  /** How long to wait before trying to save a finished preview again */
+  previewSaveRetryMs: 1_000,
+  /** A preview can be made again after this, or when the channels change */
+  previewFreshMs: DAY_MS,
+  /** An older preview is never shown again */
+  previewExpiresMs: 30 * DAY_MS,
+  /** When a linked message was deleted, try this many others */
+  linkFallbacks: 5,
+  /** Give the link without checking its message when Discord takes longer than this */
+  linkCheckTimeoutMs: 5_000,
 } as const;

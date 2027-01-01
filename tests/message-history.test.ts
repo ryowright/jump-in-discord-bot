@@ -12,6 +12,7 @@ import { settings } from '../src/config/settings.js';
 import { createDb } from '../src/db/client.js';
 import { addServer as saveServer } from '../src/db/servers.js';
 import { saveSetup } from '../src/db/setup.js';
+import type { JoinDate } from '../src/core/chat-message.js';
 import { createClient } from '../src/discord/client.js';
 import { loadHistory, type ChannelHistory } from '../src/discord/message-history.js';
 import { createLogger } from '../src/logger.js';
@@ -101,6 +102,7 @@ async function start(
   });
   return {
     guild,
+    logger,
     load: () => loadHistory(guild, db, logger),
     logs: () => lines.join(''),
     pagesOf: (id: string) => requests.filter(({ fullRoute }) => fullRoute === `/channels/${id}/messages`),
@@ -139,6 +141,14 @@ describe('paging', () => {
     expect(channels).toMatchObject([{ messages: [{}, {}], skipped: 0 }]);
     expect(channels[0]).not.toHaveProperty('stoppedBy');
     expect(pagesOf(GENERAL)).toHaveLength(1);
+  });
+
+  it('reads further back when asked, and reports how far it is', async () => {
+    const { guild, logger } = await start({ answers: history(GENERAL, [message(1), message(20 * DAY)]) });
+    const onProgress = vi.fn();
+    const { channels } = await loadHistory(guild, db, logger, { lookbackMs: 30 * DAY * 60_000, onProgress });
+    expect(messagesIn(channels, GENERAL)).toHaveLength(2);
+    expect(onProgress.mock.calls).toEqual([[{ step: 'reading', messages: 2 }], [{ step: 'join_dates', messages: 2 }]]);
   });
 
   it('keeps the newest messages when a channel has too many', async () => {
@@ -225,7 +235,7 @@ describe('converting messages', () => {
 
   it('skips bots, webhooks, system messages and people who opted out', async () => {
     await db.optOut.create({ data: { serverId: SERVER, userId: BEN } });
-    const kept = message(9);
+    const kept = message(11);
     const { load, requests } = await start({
       answers: history(GENERAL, [
         message(1, { author: { id: '9', username: 'bot', bot: true } }),
@@ -310,7 +320,7 @@ describe('channels it must not read', () => {
   it('drops everything when a channel becomes private while join dates are looked up', async () => {
     const { guild, load } = await start({
       answers: {
-        ...history(GENERAL, [message(1)]),
+        ...history(GENERAL, [message(11)]),
         ...member(ANA, () => {
           hide(guild);
           return { joined_at: JOINED };
@@ -345,9 +355,9 @@ describe('channels it must not read', () => {
 });
 
 describe('join dates', () => {
-  const twoPeople = [message(1), message(2, { author: { id: BEN, username: 'ben' } }), message(3)];
+  const twoPeople = [message(11), message(12, { author: { id: BEN, username: 'ben' } }), message(13)];
 
-  it('looks each author up once, and knows who left', async () => {
+  it('looks each person up once, and knows who left', async () => {
     const { load, requests } = await start({
       answers: { ...history(GENERAL, twoPeople), ...member(BEN, () => Promise.reject(discordError(10007, 404))) },
     });
@@ -355,26 +365,52 @@ describe('join dates', () => {
     expect(requests.filter(({ fullRoute }) => fullRoute.includes('/members/'))).toHaveLength(2);
   });
 
-  it('starts with the most recent posters, in case time runs out', async () => {
+  const CAT = '300000000000000003';
+  const by = (id: string) => ({ author: { id, username: id } });
+  const lookups = (requests: Request[]) =>
+    requests.flatMap(({ fullRoute }) => (fullRoute.includes('/members/') ? fullRoute.split('/').at(-1) : []));
+
+  it('starts with those who wrote least, then the most recent, in case time runs out', async () => {
     const { load, requests } = await start({
       channels: [channel(GENERAL), channel(GAMES)],
       watched: [GENERAL, GAMES],
       answers: {
-        ...history(GENERAL, [message(5), message(6, { author: { id: BEN, username: 'ben' } })]),
-        ...history(GAMES, [message(1, { author: { id: BEN, username: 'ben' } })]),
+        ...history(GENERAL, [message(15), message(16, by(BEN)), message(20, by(CAT))]),
+        ...history(GAMES, [message(11, by(BEN))]),
       },
     });
     await load();
-    const lookups = requests.filter(({ fullRoute }) => fullRoute.includes('/members/'));
-    expect(lookups.map(({ fullRoute }) => fullRoute.split('/').at(-1))).toEqual([BEN, ANA]);
+    expect(lookups(requests)).toEqual([ANA, CAT, BEN]);
+  });
+
+  it('skips people who can’t have been missed', async () => {
+    const answered = message(30, by(BEN));
+    const { load, requests } = await start({
+      answers: history(GENERAL, [
+        message(1), // Too recent to be ignored
+        message(15, { content: '😂 https://example.com', ...by(BEN) }), // Nothing to answer
+        message(18, { thread: { id: '1' }, ...by(CAT) }), // May have been answered in the thread
+        message(20, { type: MessageType.Reply, message_reference: { message_id: answered.id }, ...by(CAT), content: '' }),
+        answered,
+      ]),
+    });
+    expect((await load()).joinDates).toEqual(new Map());
+    expect(lookups(requests)).toEqual([]);
+  });
+
+  it('doesn’t look up join dates that are already known', async () => {
+    const { guild, logger, requests } = await start({ answers: history(GENERAL, twoPeople) });
+    const knownJoinDates = new Map<string, JoinDate>([[ANA, 5], [BEN, 'unknown'], [CAT, 'left']]);
+    const { joinDates } = await loadHistory(guild, db, logger, { knownJoinDates });
+    expect(joinDates).toEqual(new Map([[ANA, 5], [BEN, Date.parse(JOINED)]]));
+    expect(lookups(requests)).toEqual([BEN]);
   });
 
   it('says unknown when a lookup fails, has no date or takes too long', async () => {
     setLimit('joinDateTimeoutMs', 100);
-    const CAT = '300000000000000003';
     const { load, logs, requests } = await start({
       answers: {
-        ...history(GENERAL, [...twoPeople, message(4, { author: { id: CAT, username: 'cat' } })]),
+        ...history(GENERAL, [...twoPeople, message(14, by(CAT))]),
         ...member(ANA, () => Promise.reject(discordError(0, 500))),
         ...member(BEN, () => ({ joined_at: null })),
         ...member(CAT, () => new Promise(() => {})),
@@ -430,7 +466,7 @@ describe('message text', () => {
       channels: [channel(GENERAL), channel(GAMES), channel(STAFF)],
       watched: [GENERAL, GAMES, STAFF],
       answers: {
-        ...history(GENERAL, [message(1), message(2, { author: { id: BEN, username: 'ben' } })]),
+        ...history(GENERAL, [message(11), message(12, { author: { id: BEN, username: 'ben' } })]),
         [`/channels/${GAMES}/messages`]: () => Promise.reject(discordError(50001, 403)),
         [`/channels/${STAFF}/messages`]: cutOff,
         ...member(BEN, cutOff),
@@ -442,7 +478,7 @@ describe('message text', () => {
     const report = describeHistory(loaded, { days: 7, channelName: (id) => id });
     expect(report).toContain(`#${GENERAL}: 2 messages, 0 skipped, all of the last 7 days`);
     expect(report).toContain(`#${GAMES}: not read (read failed)`);
-    expect(report).toContain('Join dates: 1 found, 0 left the server, 1 unknown');
+    expect(report).toContain('may be unanswered: 1 found, 0 left the server, 1 unknown');
     expect(logs()).toContain('Could not read a channel');
     expect(logs()).toContain('Could not look up some join dates');
 

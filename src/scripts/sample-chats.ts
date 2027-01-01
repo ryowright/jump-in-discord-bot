@@ -213,3 +213,44 @@ export function createSampleWeek(now: number) {
     hal: 'unknown',
   });
 }
+
+/** A made-up busy server: long chats all week, with newcomers and questions in between. For timing. */
+export function createBusyWeek(now: number) {
+  const topics = ['garden', 'keyboard', 'raid', 'playlist', 'recipe', 'bike', 'puzzle', 'camera'];
+  const remarks = [
+    'I changed my whole {} setup last weekend and it was worth it',
+    'Honestly the {} advice in here is better than anywhere else',
+    'Has anyone tried doing the {} part backwards first',
+    'That is how I broke my first {} so be careful with it',
+    'I keep going back and forth on what to do about the {}',
+    'Give it a week, every {} feels strange in the beginning',
+    'My brother has the same {} and he never complains about it',
+  ];
+  const people = Array.from({ length: 40 }, (_, i) => `person${i}`);
+  const chats: SampleChat[] = [];
+  for (let hoursAgo = 160; hoursAgo > 4; hoursAgo -= 4) {
+    const n = chats.length;
+    const topic = topics[n % topics.length] ?? '';
+    const channel = `channel${n % 5}`;
+    chats.push({
+      title: `chat ${n}`,
+      channel,
+      hoursAgo,
+      lines: Array.from({ length: 20 + ((n * 37) % 130) }, (_, i) => ({
+        from: people[(n + i * 7 + (i % 3)) % people.length] ?? '',
+        text: `${remarks[(i + n) % remarks.length]?.replace('{}', topic)}, thought ${i + 1}`,
+      })),
+    });
+    chats.push(
+      n % 4 === 0
+        ? { title: 'newcomer', channel, hoursAgo: hoursAgo - 3.4, lines: [{ from: `new${n}`, text: `Hi all, I just joined because of the ${topic} talk` }] }
+        : { title: 'question', channel, hoursAgo: hoursAgo - 3.4, lines: [{ from: `asker${n}`, text: `Does anyone know where to buy parts for a ${topic}?` }] },
+    );
+  }
+  const joinDates = Object.fromEntries(
+    chats.flatMap(({ hoursAgo, lines }) =>
+      lines.filter(({ from }) => from.startsWith('new')).map(({ from }) => [from, now - (hoursAgo + 1) * HOUR_MS]),
+    ),
+  );
+  return createHistory(chats, now, joinDates);
+}

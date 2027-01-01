@@ -36,6 +36,22 @@ async function fillEveryTable(serverId: string) {
       },
     },
   });
+  await db.preview.create({
+    data: {
+      serverId,
+      userId: 'user',
+      daysBack: 7,
+      items: {
+        create: {
+          conversationId: conversation.id,
+          position: 0,
+          kind: 'conversation',
+          linkMessageId: 'message',
+          linkType: 'none',
+        },
+      },
+    },
+  });
   await db.trendingPost.create({
     data: { serverId, messageId: `post-${serverId}`, conversationIds: [conversation.id] },
   });

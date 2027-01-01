@@ -41,3 +41,18 @@ export function createServerBudget(
 function startOfDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
+
+/** What a server's AI calls cost since a moment. Calls that are running count as the most they can cost. */
+export async function sumAiCosts(db: Db, serverId: string, since: Date): Promise<{ calls: number; costUsd: number }> {
+  const { _count, _sum } = await db.aiCall.aggregate({
+    where: { serverId, calledAt: { gte: since } },
+    _count: true,
+    _sum: { costUsd: true },
+  });
+  return { calls: _count, costUsd: _sum.costUsd?.toNumber() ?? 0 };
+}
+
+/** When the daily limit that was reached at `date` starts over */
+export function nextReset(date: Date): Date {
+  return new Date(startOfDay(date).getTime() + 24 * 60 * 60 * 1000);
+}

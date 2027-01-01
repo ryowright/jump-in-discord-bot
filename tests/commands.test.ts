@@ -6,9 +6,11 @@ import { commands } from '../src/discord/commands/index.js';
 import { ping } from '../src/discord/commands/ping.js';
 import { setup } from '../src/discord/commands/setup.js';
 import { handleInteraction } from '../src/discord/handle-interaction.js';
+import { createPreviewRuns } from '../src/discord/preview-runs.js';
 import { createLogger } from '../src/logger.js';
 
-const context = { db: {} as Db, logger: createLogger('silent') };
+const logger = createLogger('silent');
+const context = { db: {} as Db, logger, previews: createPreviewRuns({} as Db, logger) };
 
 function fakeInteraction(commandName: string, state: object = {}) {
   const calls = {

@@ -78,7 +78,33 @@ export function findUnanswered(
   };
 }
 
-/** Counts replies to a message and later mentions of its author, in any channel, by anyone else. */
+/**
+ * Lists the people whose join dates matter: those with a message that may have gone unanswered.
+ * There may not be time to look up everyone, so those who wrote least come first. Newcomers who got
+ * no answer rarely write much. After that, the most recent come first.
+ */
+export function findPeopleToLookUp(
+  messages: readonly ChatMessage[],
+  { now, newcomerWaitMs }: Pick<UnansweredOptions, 'now' | 'newcomerWaitMs'>,
+): string[] {
+  const isAnswered = findAnswers(messages);
+  const written = new Map<string, number>();
+  const lastUnanswered = new Map<string, number>();
+  for (const message of messages) {
+    const { authorId, sentAt, text } = message;
+    written.set(authorId, (written.get(authorId) ?? 0) + 1);
+    if (now - sentAt < newcomerWaitMs || isAnswered(message) || countWords(text) === 0) continue;
+    lastUnanswered.set(authorId, Math.max(sentAt, lastUnanswered.get(authorId) ?? 0));
+  }
+  return [...lastUnanswered]
+    .sort(([a, aSentAt], [b, bSentAt]) => (written.get(a) ?? 0) - (written.get(b) ?? 0) || bSentAt - aSentAt)
+    .map(([userId]) => userId);
+}
+
+/**
+ * Counts replies to a message and later mentions of its author, in any channel, by anyone else. A
+ * thread counts too: the bot doesn't read threads, so someone may have answered there.
+ */
 function findAnswers(messages: readonly ChatMessage[]): (message: ChatMessage) => boolean {
   const authors = new Map(messages.map(({ id, authorId }) => [id, authorId]));
   const repliedTo = new Set<string>();
@@ -89,7 +115,8 @@ function findAnswers(messages: readonly ChatMessage[]): (message: ChatMessage) =
       if (userId !== authorId) lastMention.set(userId, Math.max(sentAt, lastMention.get(userId) ?? 0));
     }
   }
-  return ({ id, authorId, sentAt }) => repliedTo.has(id) || (lastMention.get(authorId) ?? 0) > sentAt;
+  return ({ id, authorId, sentAt, hasThread }) =>
+    hasThread === true || repliedTo.has(id) || (lastMention.get(authorId) ?? 0) > sentAt;
 }
 
 /** Messages nobody wrote after come first, then the newest. */

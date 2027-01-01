@@ -28,7 +28,7 @@ export interface AnalyzedMessage extends Omit<AnswerCheck, 'messageId'> {
 
 export interface AnalysisFailure {
   purpose: AiPurpose;
-  reason: BatchFailure;
+  reason: BatchFailure | 'out_of_time';
 }
 
 export interface Analysis {
@@ -37,6 +37,8 @@ export interface Analysis {
   /** Newcomers' messages, including those that were answered or don't want a response */
   newcomers: AnalyzedMessage[];
   questions: AnalyzedMessage[];
+  /** Messages that must never be shown, including every message of an unsafe conversation */
+  unsafeIds: ReadonlySet<string>;
   /** Why candidates are missing from the lists above. Empty when the AI looked at all of them */
   failures: AnalysisFailure[];
 }
@@ -63,6 +65,8 @@ export interface AnalyzeOptions extends BatchOptions {
  * Asks the AI about the best candidates. What it couldn't look at is left out, so a failure never
  * shows something unchecked or says that someone was ignored. The result holds message text.
  *
+ * When `tools.signal` is aborted, it returns what is ready without waiting for calls that are running.
+ *
  * @param channels The messages the candidates were found in
  */
 export async function analyzeCandidates(
@@ -70,6 +74,7 @@ export async function analyzeCandidates(
   channels: readonly ChannelMessages[],
   tools: AiTools,
   options: AnalyzeOptions,
+  onProgress: (done: number, total: number) => void = () => {},
 ): Promise<Analysis> {
   const messagesIn = new Map(channels.map(({ channelId, messages }) => [channelId, messages]));
   const authors = new Map(channels.flatMap(({ messages }) => messages.map(({ id, authorId }) => [id, authorId])));
@@ -82,19 +87,45 @@ export async function analyzeCandidates(
   const failures: AnalysisFailure[] = [];
 
   // People who may have been ignored come first, in case the spending limit is close.
-  const jobs = [
-    ...groupChecks([...newcomers, ...questions], messagesIn, options).map((batch) => async () => {
-      const result = await checkAnswers(batch, tools, options);
-      if (Array.isArray(result)) result.forEach((check) => checks.set(check.messageId, check));
-      else failures.push({ purpose: 'answer_check', reason: result.failure });
-    }),
-    ...candidates.conversations.slice(0, options.aiConversations).map((candidate) => async () => {
-      const result = await analyzeConversation(candidate, authors, tools, options);
-      if (Array.isArray(result)) conversations.push(...result);
-      else failures.push({ purpose: 'conversation', reason: result.failure });
-    }),
+  const jobs: Job[] = [
+    ...groupChecks([...newcomers, ...questions], messagesIn, options).map((batch) => ({
+      purpose: 'answer_check' as const,
+      async run() {
+        const result = await checkAnswers(batch, tools, options);
+        if (isOver) return;
+        if (Array.isArray(result)) result.forEach((check) => checks.set(check.messageId, check));
+        else failures.push({ purpose: 'answer_check', reason: result.failure });
+      },
+    })),
+    ...candidates.conversations.slice(0, options.aiConversations).map((candidate) => ({
+      purpose: 'conversation' as const,
+      async run() {
+        const result = await analyzeConversation(candidate, authors, tools, options);
+        if (isOver) return;
+        if (Array.isArray(result)) conversations.push(...result);
+        else failures.push({ purpose: 'conversation', reason: result.failure });
+      },
+    })),
   ];
-  await runJobs(jobs, options.aiCallsAtOnce, () => failures.some(stopsEverything));
+  /** Set once time is up, because jobs that are still running can't change the result anymore */
+  let isOver = false;
+  const unfinished = new Set(jobs);
+  const report = () => onProgress(jobs.length - unfinished.size, jobs.length);
+  report();
+  const work = runJobs(jobs, {
+    atOnce: options.aiCallsAtOnce,
+    shouldStop: () => tools.signal?.aborted === true || failures.some(stopsEverything),
+    onDone(job) {
+      if (isOver) return;
+      unfinished.delete(job);
+      report();
+    },
+  });
+  await Promise.race([work, waitForAbort(tools.signal)]);
+  isOver = true;
+  if (tools.signal?.aborted) {
+    for (const { purpose } of unfinished) failures.push({ purpose, reason: 'out_of_time' });
+  }
   if (failures.some(({ reason }) => reason === 'limit_reached')) {
     tools.logger.warn('Reached the AI spending limit for today, so some messages were not looked at');
   }
@@ -122,6 +153,7 @@ export async function analyzeCandidates(
       .sort((a, b) => b.points.total - a.points.total),
     newcomers: addMessages(newcomers),
     questions: addMessages(questions),
+    unsafeIds,
     failures,
   };
 }
@@ -131,17 +163,36 @@ export function stopsEverything({ reason }: AnalysisFailure): boolean {
   return reason === 'limit_reached' || reason === 'unavailable';
 }
 
+interface Job {
+  purpose: AiPurpose;
+  run(): Promise<void>;
+}
+
 /** Runs jobs a few at a time. Once `shouldStop` returns true, no more of them start. */
-async function runJobs(jobs: (() => Promise<void>)[], atOnce: number, shouldStop: () => boolean) {
+async function runJobs(
+  jobs: Job[],
+  options: { atOnce: number; shouldStop: () => boolean; onDone: (job: Job) => void },
+) {
   const waiting = [...jobs];
   const work = async () => {
-    for (let job = waiting.shift(); job && !shouldStop(); job = waiting.shift()) await job();
+    for (let job = waiting.shift(); job && !options.shouldStop(); job = waiting.shift()) {
+      await job.run();
+      options.onDone(job);
+    }
   };
-  await Promise.all(Array.from({ length: atOnce }, work));
+  await Promise.all(Array.from({ length: options.atOnce }, work));
+}
+
+/** Never finishes without a signal. */
+function waitForAbort(signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) resolve();
+    else signal?.addEventListener('abort', () => resolve(), { once: true });
+  });
 }
 
 interface Failed {
-  failure: BatchFailure;
+  failure: AnalysisFailure['reason'];
 }
 
 async function checkAnswers(
@@ -175,6 +226,7 @@ async function analyzeConversation(
     return candidate.messages.filter(({ id }) => ids.has(id));
   };
   for (const messages of splitIntoBatches(candidate.messages, options)) {
+    if (tools.signal?.aborted) return { failure: 'out_of_time' };
     const knownConversations = found.map((conversation, index) => ({
       id: `${index}`,
       summary: conversation.summary,

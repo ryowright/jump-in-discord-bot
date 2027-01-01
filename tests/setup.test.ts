@@ -66,12 +66,11 @@ function start(data: ServerData, answers: Record<string, () => unknown> = {}) {
   async function run(...args: [Parameters<typeof interact>[1], Parameters<typeof interact>[2]?]) {
     const before = network.replies().length;
     interact(client, ...args);
-    const isCommand = 'command' in args[0];
     return vi.waitFor(() => {
       const sent = network.replies().slice(before);
       const last = sent.at(-1);
-      // Clicks are first acknowledged, then the message is edited.
-      if (!last || (!isCommand && last.type !== undefined && last.type !== 4)) throw new Error('No reply yet');
+      // Discord first gets an acknowledgment, then the message is edited.
+      if (!last || (last.type !== undefined && last.type !== 4)) throw new Error('No reply yet');
       return last.message;
     });
   }
@@ -91,9 +90,9 @@ describe('who can run /setup', () => {
   });
 
   it('answers privately with what the bot reads, sends and stores', async () => {
-    const { run } = start({ channels: [] });
+    const { run, replies } = start({ channels: [] });
     const reply = await run({ command: 'setup' });
-    expect(reply.flags).toBe(MessageFlags.Ephemeral);
+    expect(replies()[0]?.message.flags).toBe(MessageFlags.Ephemeral);
     for (const label of ['What I read', 'What goes to the AI', 'What I store']) expect(reply.content).toContain(label);
   });
 

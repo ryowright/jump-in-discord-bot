@@ -16,7 +16,7 @@ export const SERVER = '100000000000000000';
 export const BOT = '100000000000000001';
 export const BOT_ROLE = '100000000000000002';
 export const MEMBER_ROLE = '100000000000000003';
-const OWNER = '100000000000000004';
+export const OWNER = '100000000000000004';
 const APP = '100000000000000005';
 
 const READ = P.ViewChannel | P.ReadMessageHistory;
@@ -112,10 +112,10 @@ let lastId = 0n;
 export function interact(
   client: Client,
   action: { command: string } | { button: string } | { roles: string[] } | { channels: string[]; seen?: object[] },
-  options: { permissions?: bigint; message?: Reply; inServer?: boolean } = {},
+  options: { permissions?: bigint; message?: Reply; inServer?: boolean; userId?: string } = {},
 ) {
-  const { permissions = P.ManageGuild, message, inServer = true } = options;
-  const user = { id: OWNER, username: 'owner', discriminator: '0', avatar: null };
+  const { permissions = P.ManageGuild, message, inServer = true, userId = OWNER } = options;
+  const user = { id: userId, username: 'owner', discriminator: '0', avatar: null };
   const id = String(SnowflakeUtil.generate() + ++lastId);
   let data: object;
   if ('command' in action) data = { id: '1', name: action.command, type: 1 };

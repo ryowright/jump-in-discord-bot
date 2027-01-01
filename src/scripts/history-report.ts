@@ -10,12 +10,13 @@ export function describeHistory(
   const count = (kind: string) => dates.filter((date) => date === kind).length;
   const left = count('left');
   const unknown = count('unknown');
-  const total = channels.reduce((sum, channel) => sum + ('messages' in channel ? channel.messages.length : 0), 0);
+  const messages = channels.flatMap((channel) => ('messages' in channel ? channel.messages : []));
+  const people = new Set(messages.map(({ authorId }) => authorId)).size;
   return [
     ...channels.map((channel) => `#${channelName(channel.channelId)}: ${describeChannel(channel, days)}`),
     '',
-    `Total: ${total} messages from ${dates.length} people`,
-    `Join dates: ${dates.length - left - unknown} found, ${left} left the server, ${unknown} unknown`,
+    `Total: ${messages.length} messages from ${people} people`,
+    `Join dates of ${dates.length} people with a message that may be unanswered: ${dates.length - left - unknown} found, ${left} left the server, ${unknown} unknown`,
   ].join('\n');
 }
 
